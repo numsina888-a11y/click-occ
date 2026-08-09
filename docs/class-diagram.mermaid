@@ -1,0 +1,546 @@
+classDiagram
+    direction LR
+
+    %% ==================== 领域模型 (ClickDoc.Core/Models) ====================
+    class Guide {
+        +int SchemaVersion
+        +Guid Id
+        +string Title
+        +string Description
+        +DateTimeOffset CreatedAt
+        +DateTimeOffset UpdatedAt
+        +RecordingMode RecordingMode
+        +GuideContext Context
+        +GuideTheme Theme
+        +List~Step~ Steps
+        +List~string~ Tags
+        +Guid CoverStepId
+        +void Reindex()
+        +Step FindById(Guid id)
+    }
+
+    class GuideContext {
+        +string Os
+        +string PrimaryApp
+        +string ScreenResolution
+        +double DpiScale
+        +string AppVersion
+    }
+
+    class GuideTheme {
+        +string AccentColor
+        +string LogoPath
+        +BadgeStyle BadgeStyle
+        +string Language
+    }
+
+    class Step {
+        +Guid Id
+        +int Index
+        +StepType Type
+        +long TimestampMs
+        +string GeneratedText
+        +string UserText
+        +string Note
+        +CalloutKind Callout
+        +StepTarget Target
+        +ScreenshotRef Screenshot
+        +List~Annotation~ Annotations
+        +List~Redaction~ Redactions
+        +List~RiskHint~ Risks
+        +string EffectiveText()
+        +bool IsPlaceholder()
+    }
+
+    class StepTarget {
+        +string Name
+        +string ControlType
+        +string LocalizedControlType
+        +string AutomationId
+        +string ClassName
+        +string ProcessName
+        +string WindowTitle
+        +RectI BoundingRect
+        +RectI WindowRect
+        +bool IsPassword
+        +bool IsElevated
+        +ResolvedBy ResolvedBy
+    }
+
+    class ScreenshotRef {
+        +string Raw
+        +string Pre
+        +FrameChoice UseFrame
+        +RectI CropRect
+        +string Rendered
+        +int FullWidth
+        +int FullHeight
+        +PointI MonitorOrigin
+        +double DpiScale
+    }
+
+    class Annotation {
+        +Guid Id
+        +AnnotationKind Kind
+        +RectI Rect
+        +PointI From
+        +PointI To
+        +string Text
+        +string Color
+        +double StrokeWidth
+        +double FontSize
+        +int ZIndex
+    }
+
+    class Redaction {
+        +Guid Id
+        +RedactionKind Kind
+        +RectI Rect
+        +bool Permanent
+        +int Intensity
+    }
+
+    class RiskHint {
+        +RiskKind Kind
+        +string Sample
+        +RectI Rect
+        +bool Acknowledged
+    }
+
+    class RectI {
+        <<struct>>
+        +int X
+        +int Y
+        +int Width
+        +int Height
+        +RectI Inflate(int dx, int dy)
+        +RectI ClampTo(RectI bounds)
+        +bool Contains(PointI p)
+    }
+
+    class PointI {
+        <<struct>>
+        +int X
+        +int Y
+    }
+
+    class ExportOptions {
+        +ExportFormat Format
+        +string OutputPath
+        +bool IncludeCover
+        +bool IncludeToc
+        +bool IncludeStepNumbers
+        +int ImageMaxWidth
+        +MarkdownOptions Markdown
+        +HtmlOptions Html
+        +PdfOptions Pdf
+        +GifOptions Gif
+        +Mp4Options Mp4
+    }
+
+    class AppSettings {
+        +HotkeySettings Hotkeys
+        +CaptureSettings Capture
+        +RecognitionSettings Recognition
+        +PrivacySettings Privacy
+        +AppearanceSettings Appearance
+        +StorageSettings Storage
+        +ExportDefaults ExportDefaults
+        +string FFMpegPath
+    }
+
+    class RawInputEvent {
+        <<struct>>
+        +InputEventKind Kind
+        +int X
+        +int Y
+        +long TimestampMs
+        +int VirtualKey
+        +int WheelDelta
+        +bool IsInjected
+    }
+
+    class CapturedAction {
+        +StepType Type
+        +PointI Point
+        +long TimestampMs
+        +string TypedHint
+        +int MergedCount
+    }
+
+    %% ==================== 枚举 ====================
+    class StepType {
+        <<enumeration>>
+        Click
+        RightClick
+        DoubleClick
+        Type
+        Scroll
+        Hotkey
+        Drag
+        Text
+        Callout
+        WindowSwitch
+    }
+    class ResolvedBy {
+        <<enumeration>>
+        Uia
+        Ocr
+        Fallback
+        Manual
+    }
+    class RecordingMode {
+        <<enumeration>>
+        Snapshot
+        FullVideo
+    }
+    class AnnotationKind {
+        <<enumeration>>
+        Badge
+        Highlight
+        Arrow
+        Rect
+        Ellipse
+        Line
+        Text
+        Marker
+    }
+    class RedactionKind {
+        <<enumeration>>
+        Blur
+        Pixelate
+        Solid
+    }
+    class ExportFormat {
+        <<enumeration>>
+        Markdown
+        Html
+        Pdf
+        Gif
+        Mp4
+    }
+    class FrameChoice {
+        <<enumeration>>
+        Post
+        Pre
+    }
+
+    %% ==================== 抽象接口 (ClickDoc.Core/Abstractions) ====================
+    class ICaptureService {
+        <<interface>>
+        +RecordingState State
+        +event StateChanged
+        +event StepCaptured
+        +Task StartAsync(RecordingStartOptions o, CancellationToken ct)
+        +Task~Guide~ StopAsync(CancellationToken ct)
+        +void Pause()
+        +void Resume()
+        +bool UndoLastStep()
+        +Task CaptureManualStepAsync()
+        +void AnnotateLastStep(string note)
+        +void InsertSegmentBreak()
+        +Task DiscardAsync()
+    }
+
+    class IScreenCapture {
+        <<interface>>
+        +bool IsHardwareAccelerated
+        +Task~CapturedFrame~ CaptureAtAsync(PointI screenPoint, CancellationToken ct)
+        +CapturedFrame TryGetPreFrame(long timestampMs)
+        +void ExcludeWindow(IntPtr hwnd)
+    }
+
+    class CapturedFrame {
+        +Bytes Png
+        +int Width
+        +int Height
+        +PointI MonitorOrigin
+        +double DpiScale
+        +long TimestampMs
+    }
+
+    class IRecognitionService {
+        <<interface>>
+        +Task~RecognitionResult~ ResolveAsync(RecognitionRequest req, CancellationToken ct)
+    }
+
+    class RecognitionRequest {
+        +PointI ScreenPoint
+        +CapturedFrame Frame
+        +StepType ActionType
+    }
+
+    class RecognitionResult {
+        +StepTarget Target
+        +ResolvedBy ResolvedBy
+        +string OcrText
+        +List~RiskHint~ Risks
+        +long ElapsedMs
+    }
+
+    class IDescriptionGenerator {
+        <<interface>>
+        +string Generate(CapturedAction action, StepTarget target, DescriptionTemplate tpl)
+    }
+
+    class IEventNoiseFilter {
+        <<interface>>
+        +bool TryAccept(RawInputEvent e, out CapturedAction action)
+        +CapturedAction FlushPending()
+        +void Reset()
+    }
+
+    class IGuideRepository {
+        <<interface>>
+        +Task~Guide~ CreateAsync(string title, GuideContext ctx)
+        +Task~Guide~ LoadAsync(string guideDir)
+        +Task SaveAsync(Guide guide)
+        +Task~GuideSummaryList~ ListAsync(string keyword)
+        +Task DeleteAsync(string guideDir)
+        +string GetGuideDirectory(Guide guide)
+        +string ResolveAsset(Guide guide, string relativePath)
+        +Task~string~ SaveRawFrameAsync(Guide g, int index, string suffix, byte[] png)
+        +Task~StringList~ FindUnfinishedAsync()
+    }
+
+    class IAnnotationRenderer {
+        <<interface>>
+        +Task~Bytes~ RenderStepAsync(Guide g, Step s, StepRenderOptions o, CancellationToken ct)
+        +Task~Bytes~ RenderThumbnailAsync(Guide g, Step s, int maxWidth, CancellationToken ct)
+    }
+
+    class StepRenderOptions {
+        +int TargetWidth
+        +bool IncludeAnnotations
+        +bool BurnAllRedactions
+        +string AccentColor
+        +bool DrawCursor
+    }
+
+    class IExportService {
+        <<interface>>
+        +Task~ExportResult~ ExportAsync(Guide g, ExportOptions o, IProgress~ExportProgress~ p, CancellationToken ct)
+        +Task~long~ EstimateSizeAsync(Guide g, ExportOptions o)
+    }
+
+    class IExporter {
+        <<interface>>
+        +ExportFormat Format
+        +Task~ExportResult~ ExportAsync(ExportContext ctx, ExportOptions o, IProgress~ExportProgress~ p, CancellationToken ct)
+    }
+
+    class ExportContext {
+        +Guide Guide
+        +string GuideDir
+        +string WorkDir
+        +IReadOnlyList~RenderedStep~ Steps
+        +Task PrepareAsync(CancellationToken ct)
+    }
+
+    class ISessionMetrics {
+        <<interface>>
+        +void RecordResolution(ResolvedBy by, long elapsedMs)
+        +void RecordHookHeartbeat(bool alive)
+        +void RecordExport(ExportFormat f, bool ok, long elapsedMs)
+        +DiagnosticsSnapshot Snapshot()
+    }
+
+    %% ==================== 能力层实现 (ClickDoc.Capture) ====================
+    class LowLevelInputHook {
+        -Thread _hookThread
+        -Channel~RawInputEvent~ _channel
+        -IntPtr _mouseHook
+        -IntPtr _keyboardHook
+        -long _lastCallbackTicks
+        +ChannelReader~RawInputEvent~ Reader
+        +void Start()
+        +void Stop()
+        +bool IsAlive()
+        -IntPtr MouseProc(int code, IntPtr w, IntPtr l)
+        -void MessageLoop()
+        -void ReattachIfNeeded()
+    }
+
+    class HotkeyManager {
+        +event HotkeyPressed
+        +bool TryRegister(HotkeyId id, ModifierKeys mod, uint vk)
+        +IReadOnlyList~HotkeyConflict~ Validate(HotkeySettings s)
+        +void UnregisterAll()
+    }
+
+    class WgcScreenCapture {
+        -FrameRingBuffer _ring
+        +Task~CapturedFrame~ CaptureAtAsync(PointI p, CancellationToken ct)
+        +CapturedFrame TryGetPreFrame(long ts)
+        +void ExcludeWindow(IntPtr hwnd)
+    }
+
+    class GdiScreenCapture
+    class FrameRingBuffer {
+        +void Push(CapturedFrame f)
+        +CapturedFrame Nearest(long timestampMs)
+    }
+    class DpiHelper {
+        +double GetScaleForPoint(PointI p)
+        +RectI ToImageSpace(RectI screenRect, PointI monitorOrigin)
+    }
+
+    class UiaElementResolver {
+        -Thread _mtaThread
+        +Task~StepTarget~ FromPointAsync(PointI p, TimeSpan timeout)
+    }
+    class OcrTextResolver {
+        +bool IsAvailable
+        +Task~string~ RecognizeAsync(byte[] png, RectI region, CancellationToken ct)
+    }
+    class RecognitionService
+    class CaptureService
+    class WindowGuard {
+        +void ExcludeFromCapture(IntPtr hwnd)
+        +bool IsSelfWindow(IntPtr hwnd)
+    }
+    class ElevationService {
+        +bool IsCurrentProcessElevated()
+        +bool IsWindowElevated(IntPtr hwnd)
+        +void RestartAsAdmin()
+    }
+
+    %% ==================== 渲染层 (ClickDoc.Rendering) ====================
+    class AnnotationRenderer
+    class AnnotationPainters {
+        +void PaintBadge(SKCanvas c, Annotation a, RenderTheme t)
+        +void PaintHighlight(SKCanvas c, Annotation a, RenderTheme t)
+        +void PaintArrow(SKCanvas c, Annotation a, RenderTheme t)
+    }
+    class RedactionPainter {
+        +void BurnIn(SKBitmap bmp, Redaction r)
+    }
+
+    %% ==================== 导出层 (ClickDoc.Export) ====================
+    class ExportService
+    class MarkdownExporter
+    class HtmlExporter
+    class PdfExporter
+    class GifExporter
+    class Mp4Exporter
+    class FrameSequenceBuilder {
+        +Task~StringList~ BuildAsync(ExportContext ctx, VideoOptions o, CancellationToken ct)
+    }
+    class FFmpegLocator {
+        +string Resolve(AppSettings s)
+        +bool Validate(string path)
+    }
+
+    %% ==================== 应用层 (ClickDoc.App) ====================
+    class RecordingOrchestrator {
+        +Task ToggleRecordingAsync()
+        +Task TogglePauseAsync()
+        +Task UndoAsync()
+        +Task RecoverUnfinishedAsync()
+    }
+    class EditorViewModel {
+        +Guide Guide
+        +ObservableCollection~StepViewModel~ Steps
+        +StepViewModel Selected
+        +IRelayCommand DeleteStepCommand
+        +IRelayCommand MoveStepCommand
+        +IRelayCommand InsertTextStepCommand
+        +IRelayCommand AddAnnotationCommand
+        +IAsyncRelayCommand SaveCommand
+        +IAsyncRelayCommand OpenExportCommand
+    }
+    class StepViewModel {
+        +Step Model
+        +string DisplayText
+        +bool IsDirty
+        +Task RefreshPreviewAsync()
+    }
+    class ExportViewModel
+    class LibraryViewModel
+    class RecorderViewModel
+    class SettingsViewModel
+    class DiagnosticsViewModel
+    class AnnotationCanvas {
+        +Guide Guide
+        +Step Step
+        +AnnotationKind ActiveTool
+        +event AnnotationChanged
+        -void OnPaintSurface(SKPaintSurfaceEventArgs e)
+        -Annotation HitTest(PointI p)
+    }
+
+    %% ==================== 关系 ====================
+    Guide "1" *-- "1" GuideContext
+    Guide "1" *-- "1" GuideTheme
+    Guide "1" *-- "0..n" Step
+    Step "1" *-- "0..1" StepTarget
+    Step "1" *-- "0..1" ScreenshotRef
+    Step "1" *-- "0..n" Annotation
+    Step "1" *-- "0..n" Redaction
+    Step "1" *-- "0..n" RiskHint
+    Step ..> StepType
+    StepTarget ..> ResolvedBy
+    StepTarget *-- RectI
+    ScreenshotRef *-- RectI
+    ScreenshotRef ..> FrameChoice
+    Annotation *-- RectI
+    Annotation ..> AnnotationKind
+    Redaction ..> RedactionKind
+    Guide ..> RecordingMode
+    ExportOptions ..> ExportFormat
+
+    ICaptureService <|.. CaptureService
+    IScreenCapture <|.. WgcScreenCapture
+    IScreenCapture <|.. GdiScreenCapture
+    IRecognitionService <|.. RecognitionService
+    IAnnotationRenderer <|.. AnnotationRenderer
+    IExportService <|.. ExportService
+    IGuideRepository <|.. FileSystemGuideRepository
+
+    IExporter <|.. MarkdownExporter
+    IExporter <|.. HtmlExporter
+    IExporter <|.. PdfExporter
+    IExporter <|.. GifExporter
+    IExporter <|.. Mp4Exporter
+
+    CaptureService --> LowLevelInputHook : 消费事件队列
+    CaptureService --> IEventNoiseFilter : 降噪
+    CaptureService --> IScreenCapture : 取帧
+    CaptureService --> IRecognitionService : 识别
+    CaptureService --> IDescriptionGenerator : 生成描述
+    CaptureService --> IGuideRepository : 逐步落盘
+    CaptureService --> ISessionMetrics : 埋点
+    CaptureService ..> Guide : 产出
+
+    RecognitionService --> UiaElementResolver : 级别1
+    RecognitionService --> OcrTextResolver : 级别2
+    RecognitionService --> ElevationService : 提权检测
+    RecognitionService ..> RecognitionResult
+
+    WgcScreenCapture *-- FrameRingBuffer
+    WgcScreenCapture --> DpiHelper
+    WgcScreenCapture --> WindowGuard
+
+    AnnotationRenderer --> AnnotationPainters
+    AnnotationRenderer --> RedactionPainter
+    AnnotationRenderer ..> StepRenderOptions
+
+    ExportService *-- ExportContext
+    ExportService --> IExporter : 按格式派发
+    ExportContext --> IAnnotationRenderer : 预渲染每步
+    GifExporter --> FrameSequenceBuilder
+    Mp4Exporter --> FrameSequenceBuilder
+    GifExporter --> FFmpegLocator
+    Mp4Exporter --> FFmpegLocator
+
+    RecordingOrchestrator --> ICaptureService
+    RecordingOrchestrator --> HotkeyManager
+    RecordingOrchestrator --> RecorderViewModel
+    EditorViewModel "1" *-- "0..n" StepViewModel
+    EditorViewModel --> IGuideRepository
+    EditorViewModel --> IAnnotationRenderer
+    EditorViewModel --> AnnotationCanvas
+    ExportViewModel --> IExportService
+    LibraryViewModel --> IGuideRepository
+    SettingsViewModel --> AppSettings
+    DiagnosticsViewModel --> ISessionMetrics

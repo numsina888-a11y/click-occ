@@ -1,0 +1,16 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- 深色主题：与浅色同键名，自动切换 -->
+    <SolidColorBrush x:Key="BgBrush" Color="#1B1D22" />
+    <SolidColorBrush x:Key="PanelBrush" Color="#24272E" />
+    <SolidColorBrush x:Key="CanvasBgBrush" Color="#1E2026" />
+    <SolidColorBrush x:Key="BorderBrushKey" Color="#343842" />
+    <SolidColorBrush x:Key="TextBrush" Color="#E8EAED" />
+    <SolidColorBrush x:Key="SubTextBrush" Color="#9AA3B2" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#FF7A33" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#FF6B6F" />
+    <SolidColorBrush x:Key="InkBrush" Color="#0E0F12" />
+    <SolidColorBrush x:Key="DividerBrush" Color="#343842" />
+    <SolidColorBrush x:Key="ChipBrush" Color="#2E323B" />
+</ResourceDictionary>

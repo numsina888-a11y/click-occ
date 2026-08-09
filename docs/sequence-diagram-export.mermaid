@@ -1,0 +1,94 @@
+%% ============================================================
+%% 点录 ClickDoc — 主链路时序图 (b)
+%% 编辑：改描述 / 加标注 -> 导出 PDF
+%% 另见 docs/sequence-diagram.mermaid
+%% ============================================================
+
+sequenceDiagram
+    autonumber
+    actor U as 用户
+    participant EV as EditorView<br/>[UI 线程]
+    participant EVM as EditorViewModel
+    participant AC as AnnotationCanvas<br/>(SKElement)
+    participant SVM as StepViewModel
+    participant AR as AnnotationRenderer<br/>[线程池]
+    participant RP as FileSystemGuideRepository
+    participant EXV as ExportViewModel
+    participant EXS as ExportService
+    participant CTX as ExportContext
+    participant RD as RedactionPainter
+    participant PDF as PdfExporter (QuestPDF)
+    participant DS as DialogService
+
+    Note over U,DS: === (b) 编辑描述 + 加标注 -> 导出 PDF ===
+
+    U->>EV: 打开指南
+    EV->>EVM: LoadAsync(guideDir)
+    EVM->>RP: LoadAsync(guideDir)
+    RP-->>EVM: Guide（guide.json 反序列化 + 路径校验）
+    EVM->>EVM: 构建 ObservableCollection~StepViewModel~
+    loop 每个步骤
+        EVM->>AR: RenderThumbnailAsync(guide, step, 160)
+        AR-->>EVM: 缩略图 byte[]
+    end
+    EVM-->>EV: 绑定完成，左栏步骤列表渲染
+
+    U->>EV: 编辑步骤描述文本框
+    EV->>SVM: DisplayText = "点击左侧「订单管理」"
+    SVM->>SVM: Model.UserText = 新值<br/>（GeneratedText 保持不变）
+    SVM->>EVM: IsDirty = true
+
+    U->>AC: 选择「箭头」工具，在预览图上拖拽
+    activate AC
+    AC->>AC: 屏幕坐标 -> 图像坐标（除以预览缩放比）
+    AC->>EVM: AnnotationChanged(Annotation{Arrow, from, to, color})
+    deactivate AC
+    EVM->>SVM: Model.Annotations.Add(annotation)
+    EVM->>AR: RenderStepAsync(guide, step, {IncludeAnnotations=true, BurnAllRedactions=false})
+    activate AR
+    AR->>AR: 载入 raw 全屏图 -> 按 cropRect 裁剪
+    AR->>RD: BurnIn(bmp, redaction) 仅 permanent=true 的
+    AR->>AR: 绘制 highlight / badge / arrow 图层
+    AR-->>EVM: 预览 PNG byte[]
+    deactivate AR
+    EVM-->>EV: 右侧预览刷新
+
+    EVM->>RP: SaveAsync(guide)（500ms 防抖，写 assets 同级 guide.json）
+    RP-->>EVM: ok（updatedAt 刷新）
+
+    U->>EV: 点击「导出」
+    EV->>EXV: OpenAsync(guide)
+    EXV->>EXS: EstimateSizeAsync(guide, options)
+    EXS-->>EXV: 预估体积（GIF > 10MB 时给出警告）
+    U->>EXV: 选择 PDF，勾选封面+目录，确定
+    EXV->>EXS: ExportAsync(guide, options, progress, ct)
+    activate EXS
+
+    EXS->>CTX: PrepareAsync()
+    activate CTX
+    loop 每个步骤
+        CTX->>AR: RenderStepAsync(..., BurnAllRedactions = true)
+        activate AR
+        Note right of AR: 导出路径下所有 redaction 一律像素级销毁<br/>（不论 permanent 标志）
+        AR->>RD: BurnIn(bmp, redaction) 全部
+        AR-->>CTX: 成品 PNG -> %TEMP%/clickdoc/{guideId}/step-001.png
+        deactivate AR
+        CTX-->>EXS: progress.Report(i / total)
+    end
+    CTX-->>EXS: RenderedStep[]（含 EffectiveText、图片路径）
+    deactivate CTX
+
+    EXS->>PDF: ExportAsync(ctx, options, progress, ct)
+    activate PDF
+    PDF->>PDF: QuestPDF Document：封面（标题/作者/日期/Logo）
+    PDF->>PDF: 目录页（步骤序号 + EffectiveText）
+    PDF->>PDF: 分步图文页（图 + 编号 + 文本 + 备注）
+    PDF-->>EXS: 写入 {guideDir}/exports/用户退款操作流程.pdf
+    deactivate PDF
+
+    EXS->>EXS: 清理 WorkDir 临时帧
+    EXS-->>EXV: ExportResult{Success, FilePath, Bytes, ElapsedMs}
+    deactivate EXS
+    EXV->>DS: 显示完成条：打开文件 / 打开文件夹 / 复制路径
+    DS-->>U: Explorer 定位到产物
+

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>ClickDoc.Export</RootNamespace>
+    <AssemblyName>ClickDoc.Export</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="QuestPDF" Version="2024.7.3" />
+    <PackageReference Include="Markdig" Version="0.37.0" />
+    <PackageReference Include="FFMpegCore" Version="5.1.0" />
+    <PackageReference Include="SkiaSharp" Version="2.88.8" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.2" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ClickDoc.Core\ClickDoc.Core.csproj" />
+    <ProjectReference Include="..\ClickDoc.Rendering\ClickDoc.Rendering.csproj" />
+  </ItemGroup>
+
+  <!-- 不打包 ffmpeg 二进制：运行期由 FFmpegLocator 定位本机 ffmpeg。 -->
+
+</Project>

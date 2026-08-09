@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>ClickDoc.Core</RootNamespace>
+    <AssemblyName>ClickDoc.Core</AssemblyName>
+  </PropertyGroup>
+
+  <!--
+    刻意保持"零业务第三方依赖"：Core 需要 100% 可单测、可被任何层（含 net8.0 的 Tests）引用。
+    System.Text.Json / System.Threading.Channels 均已内置于 net8.0。
+    唯一例外是 DI 抽象包 —— 架构 §2.1-19 要求 Core 暴露 AddClickDocCore()，
+    该包是纯接口程序集（无实现、无平台依赖），不影响可测试性。
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.2" />
+  </ItemGroup>
+
+</Project>

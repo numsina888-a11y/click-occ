@@ -1,0 +1,42 @@
+## .NET
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Aa][Rr][Mm]64/
+artifacts/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.userprefs
+
+## Visual Studio / Rider / VS Code
+.vs/
+.idea/
+.vscode/
+*.swp
+
+## Test / coverage
+TestResults/
+coverage*.json
+coverage*.xml
+coverage*.info
+*.coverage
+*.trx
+
+## NuGet
+*.nupkg
+*.snupkg
+packages/
+.nuget/
+
+## ClickDoc 运行期产物（绝不入库）
+**/ClickDoc/logs/
+**/exports/
+**/assets/rendered/
+*.clickdoc-lock
+ffmpeg.exe
+ffprobe.exe

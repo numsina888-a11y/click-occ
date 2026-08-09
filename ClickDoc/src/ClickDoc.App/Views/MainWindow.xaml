@@ -1,0 +1,339 @@
+<Window x:Class="ClickDoc.App.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:views="clr-namespace:ClickDoc.App.Views"
+        xmlns:vm="clr-namespace:ClickDoc.App.ViewModels"
+        xmlns:core="clr-namespace:ClickDoc.Core.Models;assembly=ClickDoc.Core"
+        xmlns:tb="clr-namespace:H.NotifyIcon;assembly=H.NotifyIcon.Wpf"
+        mc:Ignorable="d"
+        Title="ClickDoc · 点录" Height="720" Width="1080"
+        Icon="pack://application:,,,/logo.ico"
+        Background="{DynamicResource BgBrush}" FontFamily="Segoe UI, Microsoft YaHei"
+        Closing="MainWindow_OnClosing">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <views:EffectiveTextConverter x:Key="EffectiveText" />
+
+        <DataTemplate x:Key="StepListItemTemplate">
+            <StackPanel Orientation="Horizontal" Margin="2">
+                <Border Width="26" Height="26" CornerRadius="13" Background="{DynamicResource ChipBrush}">
+                    <TextBlock Text="{Binding Index}" HorizontalAlignment="Center"
+                               VerticalAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"
+                               FontSize="12.5" />
+                </Border>
+                <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                    <TextBlock FontSize="13.5" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}">
+                        <TextBlock.Text>
+                            <MultiBinding Converter="{StaticResource EffectiveText}">
+                                <Binding Path="UserText" />
+                                <Binding Path="GeneratedText" />
+                            </MultiBinding>
+                        </TextBlock.Text>
+                    </TextBlock>
+                    <TextBlock FontSize="11.5" Foreground="{DynamicResource SubTextBrush}" Text="{Binding Note}" />
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+
+        <Style x:Key="ToolButton" TargetType="Button">
+            <Setter Property="Width" Value="38" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Margin" Value="1" />
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 托盘图标：必须在可视化树中声明，否则 Win32 托盘图标不会创建（H.NotifyIcon 已知坑） -->
+        <tb:TaskbarIcon x:Name="TrayIcon"
+                        IconSource="pack://application:,,,/logo.ico"
+                        ToolTipText="ClickDoc · 点录"
+                        TrayMouseDoubleClick="TrayIcon_TrayMouseDoubleClick"
+                        Visibility="Visible">
+            <tb:TaskbarIcon.ContextMenu>
+                <ContextMenu>
+                    <MenuItem Header="显示主窗口" Click="TrayMenuShow_Click" />
+                    <MenuItem Header="设置" Click="TrayMenuSettings_Click" />
+                    <Separator />
+                    <MenuItem Header="退出" Click="TrayMenuExit_Click" />
+                </ContextMenu>
+            </tb:TaskbarIcon.ContextMenu>
+        </tb:TaskbarIcon>
+
+        <!-- 标题栏 -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,12">
+            <Image Source="pack://application:,,,/logo.ico" Width="26" Height="26"
+                   Margin="0,0,10,0" VerticalAlignment="Center" />
+            <TextBlock Text="ClickDoc · 点录" FontSize="20" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding StatusText}" Margin="16,0,0,0"
+                       Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Center" FontWeight="SemiBold" />
+        </StackPanel>
+
+        <!-- 工具栏 -->
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
+            <Button Content="● 开始录制" Command="{Binding StartRecordingCommand}"
+                    Background="{DynamicResource AccentBrush}" Foreground="White" Padding="14,8" BorderThickness="0"
+                    IsEnabled="{Binding CanStart}">
+                <Button.Resources>
+                    <Style TargetType="Border">
+                        <Setter Property="CornerRadius" Value="8" />
+                    </Style>
+                </Button.Resources>
+            </Button>
+            <Button Content="■ 停止录制" Command="{Binding StopRecordingCommand}"
+                    Background="{DynamicResource DangerBrush}" Foreground="White" Padding="14,8" BorderThickness="0"
+                    Margin="10,0,0,0" IsEnabled="{Binding CanStop}">
+                <Button.Resources>
+                    <Style TargetType="Border">
+                        <Setter Property="CornerRadius" Value="8" />
+                    </Style>
+                </Button.Resources>
+            </Button>
+            <ComboBox ItemsSource="{Binding SupportedFormats}" SelectedItem="{Binding SelectedFormat}"
+                      Margin="24,0,0,0" Width="120" VerticalAlignment="Center" Padding="6"
+                      Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" />
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                <TextBlock Text="帧率" Foreground="{DynamicResource SubTextBrush}" FontSize="12" VerticalAlignment="Center" />
+                <ComboBox ItemsSource="{Binding AvailableFrameRates}" SelectedItem="{Binding SelectedFrameRate}"
+                          Width="76" Margin="6,0,0,0" VerticalAlignment="Center" Padding="6"
+                          Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding StringFormat={}{0} fps}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                <Button Content="选择区域" Command="{Binding PickRegionCommand}"
+                        Background="{DynamicResource InkBrush}" Foreground="White" Padding="12,8" BorderThickness="0" />
+                <CheckBox Content="跟随窗口" IsChecked="{Binding FollowWindow}" Margin="10,0,0,0"
+                          Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
+                <Button Content="全屏" Command="{Binding UseFullScreenCommand}" Margin="10,0,0,0"
+                        Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}"
+                        Padding="12,8" BorderThickness="1.5" BorderBrush="{DynamicResource DividerBrush}" />
+                <TextBlock Text="{Binding RegionSummary}" Foreground="{DynamicResource AccentBrush}"
+                           FontSize="12" VerticalAlignment="Center" Margin="10,0,0,0" />
+            </StackPanel>
+            <Button Content="导出" Command="{Binding ExportCommand}"
+                    Background="{DynamicResource InkBrush}" Foreground="White" Padding="14,8" BorderThickness="0"
+                    Margin="10,0,0,0" IsEnabled="{Binding CanExport}">
+                <Button.Resources>
+                    <Style TargetType="Border">
+                        <Setter Property="CornerRadius" Value="8" />
+                    </Style>
+                </Button.Resources>
+            </Button>
+            <TextBlock Text="{Binding ExportResultText}" Margin="16,0,0,0"
+                       VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" MaxWidth="360" />
+            <Button Content="历史记录" Click="OpenHistory_Click"
+                    Background="{DynamicResource InkBrush}" Foreground="White" Padding="14,8" BorderThickness="0"
+                    Margin="18,0,0,0" />
+            <Button Content="设置" Click="OpenSettings_Click"
+                    Background="{DynamicResource InkBrush}" Foreground="White" Padding="14,8" BorderThickness="0"
+                    Margin="10,0,0,0" />
+        </StackPanel>
+
+        <!-- 内容区：三态 -->
+        <Grid Grid.Row="2">
+
+            <!-- 状态一：录制中（实时步骤列表） -->
+            <Border Visibility="{Binding IsRecording, Converter={StaticResource BoolToVis}}"
+                    Background="{DynamicResource PanelBrush}" CornerRadius="8"
+                    BorderBrush="{DynamicResource BorderBrushKey}" BorderThickness="1">
+                <ListBox ItemsSource="{Binding Steps}" BorderThickness="0" Padding="8"
+                         Background="Transparent"
+                         ItemTemplate="{StaticResource StepListItemTemplate}"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto" />
+            </Border>
+
+            <!-- 状态二：编辑模式（左步骤列表 + 右画布） -->
+            <Grid Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="300" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- 左侧步骤列表 -->
+                <Border Grid.Column="0" Background="{DynamicResource PanelBrush}" CornerRadius="8"
+                        BorderBrush="{DynamicResource BorderBrushKey}" BorderThickness="1" Margin="0,0,12,0">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="步骤" FontWeight="Bold"
+                                   FontSize="14" Margin="14,14,14,8"
+                                   Foreground="{DynamicResource TextBrush}" />
+                        <ListBox ItemsSource="{Binding Steps}" SelectedItem="{Binding SelectedStep}"
+                                 BorderThickness="0" Padding="6" Background="Transparent"
+                                 ItemTemplate="{StaticResource StepListItemTemplate}"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto" />
+                    </DockPanel>
+                </Border>
+
+                <!-- 右侧编辑器 -->
+                <Grid Grid.Column="1">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- 画布工具栏 -->
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8" VerticalAlignment="Center">
+                        <Button Style="{StaticResource ToolButton}" ToolTip="选择/查看"
+                                Command="{Binding SetToolCommand}" CommandParameter="{x:Static vm:EditorTool.Select}"
+                                Content="选择" />
+                        <Button Style="{StaticResource ToolButton}" ToolTip="矩形框选"
+                                Command="{Binding SetToolCommand}" CommandParameter="{x:Static vm:EditorTool.Rect}"
+                                Content="矩形" />
+                        <Button Style="{StaticResource ToolButton}" ToolTip="椭圆框选"
+                                Command="{Binding SetToolCommand}" CommandParameter="{x:Static vm:EditorTool.Ellipse}"
+                                Content="椭圆" />
+                        <Button Style="{StaticResource ToolButton}" ToolTip="直线"
+                                Command="{Binding SetToolCommand}" CommandParameter="{x:Static vm:EditorTool.Line}"
+                                Content="直线" />
+                        <Button Style="{StaticResource ToolButton}" ToolTip="箭头"
+                                Command="{Binding SetToolCommand}" CommandParameter="{x:Static vm:EditorTool.Arrow}"
+                                Content="箭头" />
+                        <Button Style="{StaticResource ToolButton}" ToolTip="文字标注"
+                                Command="{Binding SetToolCommand}" CommandParameter="{x:Static vm:EditorTool.Text}"
+                                Content="文字" />
+                        <Rectangle Width="1" Height="24" Fill="{DynamicResource DividerBrush}" Margin="6,0" />
+                        <Button Style="{StaticResource ToolButton}" ToolTip="高亮（半透明色块）"
+                                Command="{Binding SetToolCommand}" CommandParameter="{x:Static vm:EditorTool.Highlight}"
+                                Content="高亮" />
+                        <Button Style="{StaticResource ToolButton}" ToolTip="自由画笔（手绘）"
+                                Command="{Binding SetToolCommand}" CommandParameter="{x:Static vm:EditorTool.Pen}"
+                                Content="画笔" />
+                        <Button Style="{StaticResource ToolButton}" ToolTip="气泡标注（带尾巴）"
+                                Command="{Binding SetToolCommand}" CommandParameter="{x:Static vm:EditorTool.Callout}"
+                                Content="气泡" />
+                        <Button Style="{StaticResource ToolButton}" ToolTip="模糊打码（不可逆，预览可逆）"
+                                Command="{Binding SetToolCommand}" CommandParameter="{x:Static vm:EditorTool.Blur}"
+                                Content="模糊" />
+                        <Rectangle Width="1" Height="24" Fill="{DynamicResource DividerBrush}" Margin="6,0" />
+                        <ComboBox ItemsSource="{Binding AnnotationColors}" SelectedItem="{Binding AnnotationColor}"
+                                  Width="70" VerticalAlignment="Center" Margin="0,0,6,0"
+                                  Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="16" Height="16" CornerRadius="3" Background="{Binding}" />
+                                        <TextBlock Text="{Binding}" Margin="6,0,0,0" FontSize="11" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <ComboBox ItemsSource="{Binding StrokeWidths}" SelectedItem="{Binding AnnotationStrokeWidth}"
+                                  Width="64" VerticalAlignment="Center" Margin="0,0,6,0"
+                                  Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" />
+                        <Rectangle Width="1" Height="24" Fill="{DynamicResource DividerBrush}" Margin="6,0" />
+                        <Button Style="{StaticResource ToolButton}" ToolTip="切换为点击前帧"
+                                Command="{Binding SetFrameCommand}" CommandParameter="{x:Static core:FrameChoice.Pre}"
+                                Content="点击前" />
+                        <Button Style="{StaticResource ToolButton}" ToolTip="切换为点击后帧"
+                                Command="{Binding SetFrameCommand}" CommandParameter="{x:Static core:FrameChoice.Post}"
+                                Content="点击后" />
+                        <Rectangle Width="1" Height="24" Fill="{DynamicResource DividerBrush}" Margin="6,0" />
+                        <Button Style="{StaticResource ToolButton}" ToolTip="缩小" Command="{Binding ZoomOutCommand}" Content="-" />
+                        <Slider Minimum="0.5" Maximum="4" Value="{Binding Zoom}" Width="110"
+                                VerticalAlignment="Center" Margin="0,0,4,0" />
+                        <TextBlock Text="{Binding Zoom, StringFormat={}{0:P0}}" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource SubTextBrush}" FontSize="11" Margin="0,0,4,0" />
+                        <Button Style="{StaticResource ToolButton}" ToolTip="放大" Command="{Binding ZoomInCommand}" Content="+" />
+                        <Button Style="{StaticResource ToolButton}" ToolTip="重置缩放" Command="{Binding ZoomResetCommand}" Content="100%" />
+                        <Rectangle Width="1" Height="24" Fill="{DynamicResource DividerBrush}" Margin="6,0" />
+                        <Button Style="{StaticResource ToolButton}" ToolTip="删除上一个标注"
+                                Command="{Binding DeleteLastAnnotationCommand}" Content="撤销标注" />
+                    </StackPanel>
+
+                    <!-- 画布（可缩放，套 ScrollViewer 支持放大后平移查看） -->
+                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Auto">
+                        <Border Background="{DynamicResource CanvasBgBrush}" CornerRadius="8"
+                                BorderBrush="{DynamicResource BorderBrushKey}" BorderThickness="1">
+                            <Grid x:Name="CanvasHost" Margin="18">
+                                <Grid.LayoutTransform>
+                                    <ScaleTransform ScaleX="{Binding Zoom}" ScaleY="{Binding Zoom}" />
+                                </Grid.LayoutTransform>
+                                <Image x:Name="StepImage" Source="{Binding SelectedStepImage}"
+                                       Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <Canvas x:Name="DrawCanvas" Background="Transparent"
+                                        MouseLeftButtonDown="DrawCanvas_OnMouseDown"
+                                        MouseLeftButtonUp="DrawCanvas_OnMouseUp"
+                                        MouseMove="DrawCanvas_OnMouseMove">
+                                    <Border x:Name="ShapePreview" Visibility="Collapsed" IsHitTestVisible="False"
+                                            BorderBrush="{DynamicResource AccentBrush}" BorderThickness="3" />
+                                    <Line x:Name="LinePreview" Visibility="Collapsed" IsHitTestVisible="False"
+                                          Stroke="{DynamicResource AccentBrush}" StrokeThickness="4" StrokeEndLineCap="Round"
+                                          StrokeStartLineCap="Round" />
+                                    <Polyline x:Name="PenPreview" Visibility="Collapsed" IsHitTestVisible="False"
+                                              Stroke="{DynamicResource AccentBrush}" StrokeThickness="3" StrokeStartLineCap="Round"
+                                              StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                </Canvas>
+                            </Grid>
+                        </Border>
+                    </ScrollViewer>
+
+                    <!-- 编辑卡 -->
+                    <StackPanel Grid.Row="2" Margin="0,10,0,0">
+                        <TextBox Text="{Binding EditedText, UpdateSourceTrigger=PropertyChanged}"
+                                 BorderThickness="1.5" BorderBrush="{DynamicResource DividerBrush}" Padding="10,8"
+                                 FontSize="14" TextWrapping="Wrap" MinHeight="48"
+                                 Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <ComboBox ItemsSource="{Binding StepTypes}" SelectedItem="{Binding SelectedStepType}"
+                                      Width="120" VerticalAlignment="Center" Margin="0,0,8,0"
+                                      Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" />
+                            <TextBox Text="{Binding EditedNote, UpdateSourceTrigger=PropertyChanged}"
+                                     BorderThickness="1.5" BorderBrush="{DynamicResource DividerBrush}" Padding="10,8"
+                                     FontSize="13" Width="260" VerticalAlignment="Center"
+                                     ToolTip="备注（可选）"
+                                     Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="删除步骤" Command="{Binding DeleteStepCommand}"
+                                    Background="{DynamicResource DangerBrush}" Foreground="White" Padding="12,7" BorderThickness="0" />
+                            <Button Content="上移" Command="{Binding MoveUpCommand}"
+                                    Background="{DynamicResource InkBrush}" Foreground="White" Padding="12,7" BorderThickness="0"
+                                    Margin="8,0,0,0" />
+                            <Button Content="下移" Command="{Binding MoveDownCommand}"
+                                    Background="{DynamicResource InkBrush}" Foreground="White" Padding="12,7" BorderThickness="0"
+                                    Margin="8,0,0,0" />
+                            <Button Content="保存更改" Command="{Binding SaveGuideCommand}"
+                                    Background="{DynamicResource AccentBrush}" Foreground="White" Padding="12,7" BorderThickness="0"
+                                    Margin="8,0,0,0" />
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+
+            <!-- 状态三：空闲提示 -->
+            <Border Visibility="{Binding IsIdle, Converter={StaticResource BoolToVis}}"
+                    Background="{DynamicResource PanelBrush}" CornerRadius="8"
+                    BorderBrush="{DynamicResource BorderBrushKey}" BorderThickness="1">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock Text="点击「开始录制」以创建新指南" FontSize="16"
+                               Foreground="{DynamicResource SubTextBrush}" />
+                    <TextBlock Text="录制停止后会自动进入编辑模式：可逐步骤选择、添加框选/箭头/文字等标注、修改文案并导出。"
+                               FontSize="13" Foreground="{DynamicResource SubTextBrush}" Margin="0,8,0,0" TextWrapping="Wrap"
+                               MaxWidth="520" TextAlignment="Center" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <TextBlock Grid.Row="3" Text="免费 · 本地文件 · 数据不出本机"
+                   Foreground="{DynamicResource SubTextBrush}" FontSize="12" Margin="0,10,0,0" />
+    </Grid>
+</Window>

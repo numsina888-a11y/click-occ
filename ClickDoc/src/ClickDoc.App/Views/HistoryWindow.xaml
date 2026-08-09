@@ -1,0 +1,88 @@
+<Window x:Class="ClickDoc.App.Views.HistoryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:core="clr-namespace:ClickDoc.Core.Models;assembly=ClickDoc.Core"
+        mc:Ignorable="d"
+        Title="ClickDoc · 历史记录" Width="620" Height="560"
+        Background="{DynamicResource BgBrush}" FontFamily="Segoe UI, Microsoft YaHei"
+        WindowStartupLocation="CenterOwner">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Orientation="Horizontal">
+                <TextBlock Text="历史记录" FontSize="20" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextBrush}" />
+                <ComboBox ItemsSource="{Binding TimeRangeOptions}"
+                          DisplayMemberPath="Label" SelectedValuePath="Value"
+                          SelectedValue="{Binding TimeRange}" Width="120" Margin="16,0,0,0"
+                          VerticalAlignment="Center"
+                          Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" />
+            </StackPanel>
+            <TextBlock Grid.Column="2" Text="双击任意条目载入编辑器继续编辑" FontSize="12"
+                       Foreground="{DynamicResource SubTextBrush}" HorizontalAlignment="Right" />
+        </Grid>
+
+        <ListView Grid.Row="1" ItemsSource="{Binding Items}" BorderThickness="0"
+                  Background="Transparent" Margin="0,8,0,0"
+                  MouseDoubleClick="ListView_OnMouseDoubleClick"
+                  ScrollViewer.VerticalScrollBarVisibility="Auto">
+            <ListView.ItemTemplate>
+                <DataTemplate DataType="core:GuideSummary">
+                    <Border Background="{DynamicResource PanelBrush}" CornerRadius="8"
+                            BorderBrush="{DynamicResource BorderBrushKey}" BorderThickness="1"
+                            Padding="10" Margin="0,0,0,8">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="120" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0" Width="112" Height="63" CornerRadius="6"
+                                    Background="{DynamicResource CanvasBgBrush}" BorderBrush="{DynamicResource BorderBrushKey}" BorderThickness="1">
+                                <Image Source="{Binding CoverImagePath}" Stretch="UniformToFill" Margin="3" />
+                            </Border>
+
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Title}" FontSize="14.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
+                                <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource SubTextBrush}" FontSize="12">
+                                    <Run Text="{Binding UpdatedAt, StringFormat=更新于 {0:g}}" />
+                                    <Run Text=" · " />
+                                    <Run Text="{Binding StepCount}" />
+                                    <Run Text=" 步" />
+                                    <Run Text=" · " />
+                                    <Run Text="{Binding PrimaryApp}" />
+                                </TextBlock>
+                                <TextBlock Text="双击打开" Foreground="{DynamicResource AccentBrush}" FontSize="11.5"
+                                           Margin="0,4,0,0" />
+                            </StackPanel>
+
+                            <Button Grid.Column="2" Content="删除" VerticalAlignment="Center"
+                                    Command="{Binding DataContext.DeleteAsyncCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
+                                    CommandParameter="{Binding}"
+                                    Background="Transparent" Foreground="{DynamicResource DangerBrush}"
+                                    BorderThickness="1.5" BorderBrush="{DynamicResource DividerBrush}"
+                                    Padding="12,6" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+
+        <TextBlock Grid.Row="2" Text="免费 · 本地文件 · 数据不出本机"
+                   Foreground="{DynamicResource SubTextBrush}" FontSize="12" Margin="0,10,0,0" />
+    </Grid>
+</Window>

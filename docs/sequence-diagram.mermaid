@@ -1,0 +1,90 @@
+%% ============================================================
+%% 点录 ClickDoc — 主链路时序图 (a)
+%% 录制：一次点击 -> 截图 -> 识别 -> 写入 Step
+%% 另见 docs/sequence-diagram-export.mermaid
+%% ============================================================
+
+sequenceDiagram
+    autonumber
+    actor U as 用户
+    participant HK as LowLevelInputHook<br/>[钩子专用线程+消息循环]
+    participant CH as EventChannel<br/>[无锁队列]
+    participant CS as CaptureService<br/>[捕获流水线线程 MTA]
+    participant NF as EventNoiseFilter<br/>(Core 纯逻辑)
+    participant SC as WgcScreenCapture<br/>+FrameRingBuffer
+    participant RS as RecognitionService
+    participant UIA as UiaElementResolver<br/>[专用 MTA 线程]
+    participant OCR as OcrTextResolver<br/>(Windows.Media.Ocr)
+    participant DG as DescriptionGenerator<br/>+CropCalculator<br/>+SensitivePatternScanner
+    participant RP as FileSystemGuideRepository
+    participant MT as SessionMetrics
+    participant OV as RecorderViewModel<br/>[UI 线程]
+
+    Note over U,OV: === (a) 录制主链路：单次点击 ===
+
+    U->>HK: 鼠标左键按下 (WM_LBUTTONDOWN)
+    activate HK
+    Note right of HK: 硬约束 ＜1ms<br/>禁止 IO / 日志 / 锁 / 分配
+    HK->>CH: Writer.TryWrite(RawInputEvent)
+    HK-->>U: CallNextHookEx 立即返回
+    deactivate HK
+
+    CS->>CH: await ReadAllAsync()
+    activate CS
+    CS->>NF: TryAccept(rawEvent)
+    NF-->>CS: false（等待 400ms 双击窗口 / 合并窗口）
+    U->>HK: 鼠标左键抬起 + 无第二次点击
+    HK->>CH: TryWrite(MouseUp)
+    CS->>NF: TryAccept(mouseUp)
+    Note right of NF: 位移 ≤ 10px -> Click（非拖拽）<br/>400ms 内无二次点击 -> 非双击<br/>3s 内同元素重复 -> 标记 MergedCount
+    NF-->>CS: true, CapturedAction{Click, (x,y), ts}
+
+    CS->>CS: await Task.Delay(settings.CaptureDelayMs = 120)
+    CS->>SC: CaptureAtAsync(point)
+    activate SC
+    Note right of SC: Direct3D11CaptureFramePool.CreateFreeThreaded<br/>自身窗口已 WDA_EXCLUDEFROMCAPTURE
+    SC-->>CS: CapturedFrame{png, monitorOrigin, dpiScale}
+    deactivate SC
+    CS->>SC: TryGetPreFrame(ts - 120)
+    SC-->>CS: preFrame（点击前帧，可空）
+
+    CS->>RS: ResolveAsync(point, frame, Click)
+    activate RS
+    RS->>UIA: FromPointAsync(point, timeout=800ms)
+    alt UIA 命中且 Name 非空
+        UIA-->>RS: StepTarget{Name,ControlType,Rect,IsPassword,...}<br/>resolvedBy = Uia
+    else Name 为空 / 超时 / 提权窗口
+        UIA-->>RS: 部分信息或 null
+        RS->>OCR: RecognizeAsync(png, 点击点周围 200x80)
+        activate OCR
+        alt OCR 引擎可用且有文本
+            OCR-->>RS: "导出报表" -> resolvedBy = Ocr
+        else 语言包缺失 / 无文本
+            OCR-->>RS: null
+            Note right of OCR: OcrEngine.AvailableRecognizerLanguages 为空<br/>-> 显式降级并写入诊断页
+            RS->>RS: 结构化兜底：窗口标题 + 控件类型 + 方位词<br/>resolvedBy = Fallback
+        end
+        deactivate OCR
+    end
+    RS-->>CS: RecognitionResult{target, resolvedBy, ocrText, risks}
+    deactivate RS
+
+    CS->>DG: Generate(action, target, template)
+    DG-->>CS: generatedText = "点击「订单管理」菜单项"
+    CS->>DG: CropCalculator.Compute(boundingRect, frameSize, settings)
+    DG-->>CS: cropRect（外扩 padding / 最小 640x360 / 最大 70% / 宽高比约束 / 限窗口内）
+    CS->>DG: SensitivePatternScanner.Scan(ocrText)
+    DG-->>CS: risks[]（手机号 / 身份证 / 邮箱）
+    CS->>CS: StepFactory：<br/>IsPassword=true -> 追加 Redaction{Blur, permanent=true}<br/>生成稳定 Guid Id
+
+    CS->>RP: SaveRawFrameAsync(guide, n, "full", png)
+    RP-->>CS: "assets/raw/001-full.png"
+    CS->>RP: SaveRawFrameAsync(guide, n, "pre", prePng)
+    RP-->>CS: "assets/raw/001-pre.png"
+    CS->>RP: SaveAsync(guide) 原子写 tmp -> File.Replace
+    CS->>MT: RecordResolution(resolvedBy, elapsedMs)
+    CS->>OV: StepCaptured 事件 -> Dispatcher.InvokeAsync
+    deactivate CS
+    OV-->>U: 浮标计数 +1 「● 07 步 · 01:23」
+
+    Note over U,OV: 用户按 Ctrl+Alt+S 停止 -> CaptureService.StopAsync()<br/>-> 关闭浮标 -> 打开 EditorWindow
